@@ -19,3 +19,5 @@
 .vscode/
 .idea/
 *.iml
+
+android/app/google-services.json
