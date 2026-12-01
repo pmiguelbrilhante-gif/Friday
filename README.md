@@ -2,6 +2,7 @@
 
 Assistente virtual pessoal desenvolvida em **Flutter**, projetada com foco exclusivo no ecossistema **Android**. O sistema opera com reconhecimento de voz offline, síntese de fala de baixa latência e automação nativa de hardware e aplicativos.
 
+---
 
 ## Arquitetura e Diferenciais Técnicos
 
@@ -10,6 +11,7 @@ Assistente virtual pessoal desenvolvida em **Flutter**, projetada com foco exclu
 * **Interface Holográfica Reativa:** Painel customizado em `CustomPainter` (`ArcReactor` e `HudBackground`) que altera cor, rotação e pulsação em tempo real conforme o estado do sistema.
 * **Automação Nativa Android:** Integração direta com o sistema operacional via `android_intent_plus`, `installed_apps` e `flutter_contacts` sem depender de APIs externas de nuvem.
 
+---
 
 ## Protocolos e Comandos Suportados
 
@@ -34,9 +36,10 @@ Assistente virtual pessoal desenvolvida em **Flutter**, projetada com foco exclu
 ### Aplicativos e Utilitários
 * `"Abrir [Nome do App]"` — Varredura dinâmica dos pacotes instalados no Android para abrir qualquer aplicativo pelo nome.
 * `"Abrir carteira"` / `"Abrir Inter"` / `"Abrir Nubank"` — Atalhos diretos para sistemas financeiros e pagamento por aproximação.
-* `"Pesquisar sobre [Tema]"` — Abre busca direta no navegador padrão.
+* `"Pesquisar sobre [Tema]"` — Abre terminal de busca embutido no app com leitura automática dos resultados por voz.
 * `"Iniciar cronômetro"` / `"Pausar cronômetro"` / `"Zerar cronômetro"` — Cronômetro interno gerenciado em memória.
 
+---
 
 ## Estrutura do Projeto
 
@@ -56,3 +59,25 @@ lib/
     arc_reactor.dart          # Componente gráfico animado do núcleo da IA
     hud_background.dart       # Grade e gradiente holográfico de fundo
     chat_bubble.dart          # Balões de diálogo estilizados
+    web_search_modal.dart     # Terminal embutido de pesquisa web com leitura
+```
+
+---
+
+## Distribuição
+
+* **Plataforma:** Android
+* **Status:** Em fase final de polimento — **Em breve disponível na Google Play Store**.
+
+---
+
+## Documentação Legal
+
+* [Política de Privacidade](PRIVACY_POLICY.md)
+* [Termos de Uso](TERMS_OF_USE.md)
+
+---
+
+## Autor
+
+Desenvolvido por **Paulo Miguel Leão Brilhante** — Técnico em Edificações (IFPA) e graduando em Análise e Desenvolvimento de Sistemas (Fametro).

@@ -8,6 +8,7 @@ import '../services/wake_word_service.dart';
 import '../widgets/arc_reactor.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/hud_background.dart';
+import '../widgets/web_search_modal.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -172,6 +173,56 @@ class _HomeScreenState extends State<HomeScreen> {
       continuarOuvindo = response.keepListening; 
 
       if (response.hasAction) {
+        if (response.functionName == 'web_search') {
+          final query = (response.args?['query'] ?? '').toString();
+          replyText = 'Abrindo terminal de pesquisa para $query, Senhor.';
+
+          setState(() {
+            _messages.add(ChatMessage(replyText!, false));
+            _state = FridayState.speaking;
+            _statusLabel = 'Pesquisando...';
+          });
+          _scrollToBottom();
+
+          await _voice.speak(replyText);
+
+          if (mounted) {
+            await showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              backgroundColor: Colors.transparent,
+              builder: (_) => WebSearchModal(
+                query: query,
+                onCloseStopVoice: () => _voice.stopSpeaking(),
+                onResultExtracted: (scannedText) async {
+                  if (!mounted) return;
+                  setState(() {
+                    _messages.add(ChatMessage(scannedText, false));
+                    _state = FridayState.speaking;
+                    _statusLabel = 'Lendo pesquisa...';
+                  });
+                  _scrollToBottom();
+                  await _voice.speak(scannedText);
+                  if (mounted) {
+                    setState(() {
+                      _state = FridayState.idle;
+                      _statusLabel = 'Sistemas online. Diga SEXTA-FEIRA.';
+                    });
+                  }
+                },
+              ),
+            );
+          }
+
+          if (mounted) {
+            setState(() {
+              _state = FridayState.idle;
+              _statusLabel = 'Sistemas online. Diga SEXTA-FEIRA.';
+            });
+          }
+          return;
+        }
+
         try {
           final result = await ActionExecutor.executeAction(
               response.functionName!, response.args ?? {});
@@ -225,22 +276,25 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     const cyan = Color(0xFF35E4E0);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final isKeyboardOpen = bottomInset > 0;
+    final screenWidth = MediaQuery.of(context).size.width;
 
     return Scaffold(
       backgroundColor: const Color(0xFF040A10),
+      resizeToAvoidBottomInset: true,
       body: HudBackground(
         child: SafeArea(
           child: Column(
             children: [
               _buildTopBar(cyan),
-              const SizedBox(height: 6),
-
+              SizedBox(height: isKeyboardOpen ? 2 : 6),
               ArcReactor(
                 state: _state,
-                size: MediaQuery.of(context).size.width * 0.85,
+                size: isKeyboardOpen ? screenWidth * 0.28 : screenWidth * 0.85,
                 onTap: _toggleListening,
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: isKeyboardOpen ? 4 : 10),
               Text(
                 _partialSpeech.isNotEmpty ? _partialSpeech : _statusLabel,
                 textAlign: TextAlign.center,
@@ -251,7 +305,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   letterSpacing: 0.5,
                 ),
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: isKeyboardOpen ? 6 : 14),
               Expanded(child: _buildChatList()),
               _showKeyboard
                   ? _buildInputBar(cyan)
@@ -260,7 +314,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: IconButton(
                         icon: Icon(Icons.keyboard,
                             color: cyan.withValues(alpha: 0.5), size: 32),
-                        onPressed: () => setState(() => _showKeyboard = true),
+                        onPressed: () {
+                          setState(() => _showKeyboard = true);
+                          _scrollToBottom();
+                        },
                         tooltip: 'Abrir terminal de texto',
                       ),
                     ),
@@ -351,6 +408,8 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(
             child: TextField(
               controller: _inputCtrl,
+              autofocus: true,
+              onTap: _scrollToBottom,
               style: const TextStyle(color: Colors.white, fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'Fale com a SEXTA-FEIRA...',
