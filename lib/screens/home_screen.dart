@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/history_service.dart';
 import '../services/local_brain_service.dart';
 import '../services/action_executor.dart';
 import '../services/voice_service.dart';
@@ -240,6 +241,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _statusLabel = 'Falando...';
       });
       _scrollToBottom();
+      HistoryService.addEntry(text, replyText);
 
       await _voice.speak(replyText);
 
