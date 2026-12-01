@@ -1,4 +1,4 @@
-# SEXTA-FEIRA (FRIDAY) — Assistente Virtual Mobile
+# SEXTA-FEIRA — Assistente Virtual Mobile
 
 Assistente virtual pessoal desenvolvida em **Flutter**, projetada com foco exclusivo no ecossistema **Android**. O sistema opera com reconhecimento de voz offline, síntese de fala de baixa latência e automação nativa de hardware e aplicativos.
 
