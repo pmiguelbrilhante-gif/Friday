@@ -80,4 +80,4 @@ lib/
 
 ## Autor
 
-Desenvolvido por **Paulo Miguel Leão Brilhante** — Técnico em Edificações (IFPA) e graduando em Análise e Desenvolvimento de Sistemas (Fametro).
+Desenvolvido por **Paulo Miguel Leão Brilhante**
