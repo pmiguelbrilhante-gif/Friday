@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 enum FridayState { idle, listening, thinking, speaking }
 
@@ -19,33 +20,37 @@ class ArcReactor extends StatefulWidget {
   State<ArcReactor> createState() => _ArcReactorState();
 }
 
-class _ArcReactorState extends State<ArcReactor> with TickerProviderStateMixin {
-  late final AnimationController _rotationCtrl;
-  late final AnimationController _pulseCtrl;
-  late final AnimationController _waveCtrl;
+class _ArcReactorState extends State<ArcReactor>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+  Duration? _lastElapsed;
+  double _phase = 0.0;
+  double _currentSpeed = 1.0;
 
   @override
   void initState() {
     super.initState();
-    _rotationCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 12),
-    )..repeat();
-    _pulseCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1600),
-    )..repeat(reverse: true);
-    _waveCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2200),
-    )..repeat();
+    _currentSpeed = _targetSpeed;
+    _ticker = createTicker(_onTick)..start();
+  }
+
+  void _onTick(Duration elapsed) {
+    final dt = _lastElapsed == null
+        ? 0.016
+        : ((elapsed - _lastElapsed!).inMicroseconds / 1000000.0)
+            .clamp(0.0, 0.05);
+    _lastElapsed = elapsed;
+
+    _currentSpeed += (_targetSpeed - _currentSpeed) * (dt * 4.0).clamp(0.0, 1.0);
+
+    setState(() {
+      _phase += dt * 0.55 * _currentSpeed;
+    });
   }
 
   @override
   void dispose() {
-    _rotationCtrl.dispose();
-    _pulseCtrl.dispose();
-    _waveCtrl.dispose();
+    _ticker.dispose();
     super.dispose();
   }
 
@@ -62,14 +67,14 @@ class _ArcReactorState extends State<ArcReactor> with TickerProviderStateMixin {
     }
   }
 
-  double get _speedMultiplier {
+  double get _targetSpeed {
     switch (widget.state) {
       case FridayState.idle:
         return 1.0;
       case FridayState.listening:
-        return 1.8;
+        return 1.85;
       case FridayState.thinking:
-        return 2.6;
+        return 2.7;
       case FridayState.speaking:
         return 1.5;
     }
@@ -77,52 +82,40 @@ class _ArcReactorState extends State<ArcReactor> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final isIdle = widget.state == FridayState.idle;
+    final breath = (sin(_phase * 2.2) + 1.0) * 0.5;
+    final pulse = isIdle ? (0.022 * breath) : (0.068 * breath);
+
     return GestureDetector(
       onTap: widget.onTap,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_rotationCtrl, _pulseCtrl, _waveCtrl]),
-        builder: (context, _) {
-          final isIdle = widget.state == FridayState.idle;
-          final pulse = isIdle
-              ? (0.025 * _pulseCtrl.value)
-              : (0.075 * _pulseCtrl.value);
-
-          return SizedBox(
-            width: widget.size,
-            height: widget.size,
-            child: CustomPaint(
-              painter: _ReactorPainter(
-                rotation: _rotationCtrl.value * 2 * pi,
-                pulse: pulse,
-                pulseRaw: _pulseCtrl.value,
-                wave: _waveCtrl.value,
-                speedMultiplier: _speedMultiplier,
-                color: _color,
-                state: widget.state,
-              ),
-            ),
-          );
-        },
+      child: SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: CustomPaint(
+          painter: _ReactorPainter(
+            phase: _phase,
+            pulse: pulse,
+            breath: breath,
+            color: _color,
+            state: widget.state,
+          ),
+        ),
       ),
     );
   }
 }
 
 class _ReactorPainter extends CustomPainter {
-  final double rotation;
+  final double phase;
   final double pulse;
-  final double pulseRaw;
-  final double wave;
-  final double speedMultiplier;
+  final double breath;
   final Color color;
   final FridayState state;
 
   _ReactorPainter({
-    required this.rotation,
+    required this.phase,
     required this.pulse,
-    required this.pulseRaw,
-    required this.wave,
-    required this.speedMultiplier,
+    required this.breath,
     required this.color,
     required this.state,
   });
@@ -134,8 +127,6 @@ class _ReactorPainter extends CustomPainter {
     final center = size.center(Offset.zero);
     final baseRadius = size.width / 2.25;
     final radius = baseRadius * (1 + pulse);
-    final rot = rotation * speedMultiplier;
-
 
     final ambientGlow = Paint()
       ..shader = RadialGradient(
@@ -148,25 +139,26 @@ class _ReactorPainter extends CustomPainter {
       ).createShader(Rect.fromCircle(center: center, radius: radius * 1.1));
     canvas.drawCircle(center, radius * 1.08, ambientGlow);
 
-    
-    final waveRadius = radius * (0.32 + wave * 0.72);
-    final waveAlpha = (1.0 - wave) * (_active ? 0.38 : 0.12);
-    final wavePaint = Paint()
-      ..color = color.withValues(alpha: waveAlpha.clamp(0.0, 1.0))
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _active ? 1.8 : 1.0;
-    canvas.drawCircle(center, waveRadius, wavePaint);
-
+    for (int w = 0; w < 2; w++) {
+      final waveProgress = ((phase * 0.45) + (w * 0.5)) % 1.0;
+      final waveRadius = radius * (0.28 + waveProgress * 0.76);
+      final fade = sin(waveProgress * pi);
+      final waveAlpha = fade * (_active ? 0.34 : 0.12);
+      final wavePaint = Paint()
+        ..color = color.withValues(alpha: waveAlpha.clamp(0.0, 1.0))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _active ? 1.6 : 1.0;
+      canvas.drawCircle(center, waveRadius, wavePaint);
+    }
 
     _drawRadarTicks(
       canvas: canvas,
       center: center,
       radius: radius * 1.02,
-      angleOffset: -rot * 0.35,
+      angleOffset: -phase * 0.35,
       tickCount: 72,
     );
 
-    
     final heavyArcPaint = Paint()
       ..color = color.withValues(alpha: _active ? 0.65 : 0.32)
       ..style = PaintingStyle.stroke
@@ -178,11 +170,13 @@ class _ReactorPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
-    _drawSegmentedRing(canvas, center, radius * 0.92, rot * 0.5, heavyArcPaint, 6, 0.55);
-    _drawSegmentedRing(canvas, center, radius * 0.85, -rot * 0.8, thinArcPaint, 12, 0.65);
-    _drawSegmentedRing(canvas, center, radius * 0.44, rot * 1.1, heavyArcPaint, 4, 0.60);
+    _drawSegmentedRing(
+        canvas, center, radius * 0.92, phase * 0.5, heavyArcPaint, 6, 0.55);
+    _drawSegmentedRing(
+        canvas, center, radius * 0.85, -phase * 0.8, thinArcPaint, 12, 0.65);
+    _drawSegmentedRing(
+        canvas, center, radius * 0.42, phase * 1.1, heavyArcPaint, 4, 0.60);
 
-    
     final orbitPaint = Paint()
       ..color = color.withValues(alpha: _active ? 0.36 : 0.18)
       ..style = PaintingStyle.stroke
@@ -193,14 +187,14 @@ class _ReactorPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     final particleCorePaint = Paint()
-      ..color = Colors.white.withValues(alpha: _active ? 0.95 : 0.7)
+      ..color = Colors.white.withValues(alpha: _active ? 0.95 : 0.72)
       ..style = PaintingStyle.fill;
 
     const int orbitCount = 5;
     for (int i = 0; i < orbitCount; i++) {
       canvas.save();
       canvas.translate(center.dx, center.dy);
-      final tilt = (i * pi / orbitCount) + (rot * (i.isEven ? 0.28 : -0.22));
+      final tilt = (i * pi / orbitCount) + (phase * (i.isEven ? 0.28 : -0.22));
       canvas.rotate(tilt);
 
       final rect = Rect.fromCenter(
@@ -211,8 +205,7 @@ class _ReactorPainter extends CustomPainter {
 
       canvas.drawOval(rect, orbitPaint);
 
-      
-      final pAngle = (rot * (1.4 + i * 0.25)) + (i * 1.3);
+      final pAngle = (phase * (1.45 + i * 0.25)) + (i * 1.3);
       final nodeX = cos(pAngle) * (rect.width / 2);
       final nodeY = sin(pAngle) * (rect.height / 2);
       final nodePos = Offset(nodeX, nodeY);
@@ -223,7 +216,6 @@ class _ReactorPainter extends CustomPainter {
       canvas.restore();
     }
 
-    
     final spokePaint = Paint()
       ..color = color.withValues(alpha: _active ? 0.5 : 0.22)
       ..style = PaintingStyle.stroke
@@ -236,8 +228,8 @@ class _ReactorPainter extends CustomPainter {
     const int numSpikes = 10;
     for (int i = 0; i < numSpikes; i++) {
       final dir = i.isEven ? 0.45 : -0.45;
-      final angle = (rot * dir) + (i * (2 * pi / numSpikes));
-      final innerR = radius * 0.34;
+      final angle = (phase * dir) + (i * (2 * pi / numSpikes));
+      final innerR = radius * 0.33;
       final outerR = radius * (i.isEven ? 0.76 : 0.62);
 
       final start = Offset(
@@ -252,34 +244,29 @@ class _ReactorPainter extends CustomPainter {
       canvas.drawCircle(end, 1.8, nodeTipPaint);
     }
 
-    
     final coreGlow = Paint()
       ..shader = RadialGradient(
         colors: [
           Colors.white,
-          color.withValues(alpha: _active ? 0.95 : 0.65),
-          color.withValues(alpha: _active ? 0.25 : 0.08),
+          color.withValues(alpha: _active ? 0.95 : 0.70),
+          color.withValues(alpha: _active ? 0.28 : 0.10),
           Colors.transparent,
         ],
-        stops: const [0.08, 0.35, 0.72, 1.0],
+        stops: const [0.10, 0.38, 0.74, 1.0],
       ).createShader(Rect.fromCircle(center: center, radius: radius * 0.42));
     canvas.drawCircle(center, radius * 0.42, coreGlow);
 
-    
-    final coreRim = Paint()
-      ..color = Colors.white.withValues(alpha: 0.5 + (pulseRaw * 0.35))
+    final outerCoreRim = Paint()
+      ..color = Colors.white.withValues(alpha: 0.45 + (breath * 0.35))
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-    canvas.drawCircle(center, radius * (0.24 + pulseRaw * 0.03), coreRim);
+      ..strokeWidth = 1.5;
+    canvas.drawCircle(center, radius * (0.25 + breath * 0.025), outerCoreRim);
 
-    
-    _drawCoreTriangle(
-      canvas: canvas,
-      center: center,
-      radius: radius * 0.21,
-      angle: rot * 0.9,
-      color: Colors.white.withValues(alpha: _active ? 0.85 : 0.55),
-    );
+    final innerCoreRim = Paint()
+      ..color = color.withValues(alpha: 0.55 + (breath * 0.30))
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+    canvas.drawCircle(center, radius * (0.16 - breath * 0.015), innerCoreRim);
   }
 
   void _drawSegmentedRing(
@@ -318,36 +305,12 @@ class _ReactorPainter extends CustomPainter {
       final isMajor = i % 6 == 0;
       final angle = angleOffset + (i * step);
       final inner = radius - (isMajor ? 7.0 : 3.5);
-      final p1 = Offset(center.dx + cos(angle) * inner, center.dy + sin(angle) * inner);
-      final p2 = Offset(center.dx + cos(angle) * radius, center.dy + sin(angle) * radius);
+      final p1 = Offset(
+          center.dx + cos(angle) * inner, center.dy + sin(angle) * inner);
+      final p2 = Offset(
+          center.dx + cos(angle) * radius, center.dy + sin(angle) * radius);
       canvas.drawLine(p1, p2, isMajor ? majorPaint : minorPaint);
     }
-  }
-
-  void _drawCoreTriangle({
-    required Canvas canvas,
-    required Offset center,
-    required double radius,
-    required double angle,
-    required Color color,
-  }) {
-    final path = Path();
-    for (int i = 0; i < 3; i++) {
-      final a = angle + (i * 2 * pi / 3) - (pi / 2);
-      final pt = Offset(center.dx + cos(a) * radius, center.dy + sin(a) * radius);
-      if (i == 0) {
-        path.moveTo(pt.dx, pt.dy);
-      } else {
-        path.lineTo(pt.dx, pt.dy);
-      }
-    }
-    path.close();
-
-    final triPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-    canvas.drawPath(path, triPaint);
   }
 
   @override
