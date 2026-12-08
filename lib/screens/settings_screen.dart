@@ -30,7 +30,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final packageInfo = await PackageInfo.fromPlatform();
     _nameCtrl.text = prefs.getString('user_name') ?? 'senhor';
     _homeAddressCtrl.text = prefs.getString('home_address') ?? '';
-    _appVersion = '${packageInfo.version} (build ${packageInfo.buildNumber})';
+    _appVersion = packageInfo.version;
     if (mounted) setState(() {});
   }
 

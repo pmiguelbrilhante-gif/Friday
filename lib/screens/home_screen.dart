@@ -176,25 +176,29 @@ class _HomeScreenState extends State<HomeScreen> {
       if (response.hasAction) {
         if (response.functionName == 'web_search') {
           final query = (response.args?['query'] ?? '').toString();
-          replyText = 'Abrindo terminal de pesquisa para $query, Senhor.';
 
           setState(() {
-            _messages.add(ChatMessage(replyText!, false));
-            _state = FridayState.speaking;
+            _state = FridayState.thinking;
             _statusLabel = 'Pesquisando...';
           });
-          _scrollToBottom();
-
-          await _voice.speak(replyText);
 
           if (mounted) {
             await showModalBottomSheet(
               context: context,
               isScrollControlled: true,
+              enableDrag: false,
               backgroundColor: Colors.transparent,
               builder: (_) => WebSearchModal(
                 query: query,
-                onCloseStopVoice: () => _voice.stopSpeaking(),
+                onCloseStopVoice: () {
+                  _voice.stopSpeaking();
+                  if (mounted && _state == FridayState.speaking) {
+                    setState(() {
+                      _state = FridayState.idle;
+                      _statusLabel = 'Sistemas online. Diga SEXTA-FEIRA.';
+                    });
+                  }
+                },
                 onResultExtracted: (scannedText) async {
                   if (!mounted) return;
                   setState(() {
@@ -203,7 +207,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     _statusLabel = 'Lendo pesquisa...';
                   });
                   _scrollToBottom();
-                  await _voice.speak(scannedText);
+                  HistoryService.addEntry(text, scannedText);
+
+                
+                  final partes = scannedText
+                      .split(RegExp(r'(?<=[.!?])\s+'))
+                      .where((p) => p.trim().isNotEmpty)
+                      .toList();
+
+                  for (final parte in partes) {
+                    if (!mounted || _state != FridayState.speaking) break;
+                    await _voice.speak(parte);
+                  }
+
                   if (mounted) {
                     setState(() {
                       _state = FridayState.idle;

@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 
 enum FridayState { idle, listening, thinking, speaking }
 
-/// O núcleo visual do app: um "reator" holográfico que pulsa e gira,
-/// mudando de cor e intensidade conforme o estado do Jarvis.
 class ArcReactor extends StatefulWidget {
   final FridayState state;
   final double size;
@@ -102,10 +100,10 @@ class _ReactorPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final baseRadius = size.width / 2.2; // Espaço para a estrutura 3D
+    final baseRadius = size.width / 2.2; 
     final radius = baseRadius * (1 + pulse);
 
-    // 1. Núcleo Super Brilhante (O Sol do Centro)
+    
     final coreGlow = Paint()
       ..shader = RadialGradient(
         colors: [
@@ -117,7 +115,7 @@ class _ReactorPainter extends CustomPainter {
       ).createShader(Rect.fromCircle(center: center, radius: radius * 0.5));
     canvas.drawCircle(center, radius * 0.35, coreGlow);
 
-    // 2. Linhas Irradiantes (Spikes) igual ao print
+
     final spikePaint = Paint()
       ..color = color.withValues(alpha: active ? 0.6 : 0.2)
       ..style = PaintingStyle.stroke
@@ -138,7 +136,7 @@ class _ReactorPainter extends CustomPainter {
       canvas.drawLine(start, end, spikePaint);
     }
 
-    // 3. Esfera Astrolábica Wireframe (Órbitas simulando 3D)
+
     final orbitPaint = Paint()
       ..color = color.withValues(alpha: active ? 0.4 : 0.15)
       ..style = PaintingStyle.stroke
@@ -148,23 +146,23 @@ class _ReactorPainter extends CustomPainter {
       ..color = Colors.white.withValues(alpha: 0.8)
       ..style = PaintingStyle.fill;
 
-    // Desenhamos 4 elipses cruzadas para criar o globo
+    
     for (int i = 0; i < 4; i++) {
       canvas.save();
       canvas.translate(center.dx, center.dy);
-      // Rotação Híbrida: cada órbita gira em eixos levemente diferentes
+      
       canvas.rotate(rotation + (i * pi / 4));
 
-      // Criando a elipse (achatada para parecer 3D)
+      
       final rect = Rect.fromCenter(
           center: Offset.zero,
           width: radius * 1.7,
-          height: radius * 1.7 * (0.3 + (i * 0.15)) // Achatamento matemático
+          height: radius * 1.7 * (0.3 + (i * 0.15))
           );
 
       canvas.drawOval(rect, orbitPaint);
 
-      // Desenhando os "nós" luminosos nas pontas das órbitas
+      
       if (active) {
         final nodeX = cos(rotation * 2 + i) * (rect.width / 2);
         final nodeY = sin(rotation * 2 + i) * (rect.height / 2);
@@ -174,7 +172,7 @@ class _ReactorPainter extends CustomPainter {
       canvas.restore();
     }
 
-    // 4. Anel Magnético Externo (Poeira estelar)
+
     final outerRing = Paint()
       ..color = color.withValues(alpha: 0.3)
       ..style = PaintingStyle.stroke
@@ -192,7 +190,7 @@ class _ReactorPainter extends CustomPainter {
     final rect = Rect.fromCircle(center: center, radius: radius);
     final sweepPerSegment = (2 * pi) / segments;
     for (int i = 0; i < segments; i++) {
-      if (i % 2 == 0) continue; // Pula um sim, um não para tracejar fino
+      if (i % 2 == 0) continue; 
       final start = rotationOffset + i * sweepPerSegment;
       canvas.drawArc(rect, start, sweepPerSegment * 0.5, false, paint);
     }

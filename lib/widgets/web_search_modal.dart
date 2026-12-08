@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -52,8 +54,8 @@ class _WebSearchModalState extends State<WebSearchModal> {
             }
             if (!_hasScanned) {
               _hasScanned = true;
-              // aqui garante que blocos dinâmicos/IA renderizem
-              await Future.delayed(const Duration(milliseconds: 1200));
+
+              await Future.delayed(const Duration(milliseconds: 2200));
               await _scanAndReadPage();
             }
           },
@@ -65,21 +67,58 @@ class _WebSearchModalState extends State<WebSearchModal> {
   Future<void> _scanAndReadPage() async {
     const jsExtractor = '''
       (function() {
-        // Prioridade 1: Bloco de Visão Geral de IA / Resposta em Destaque / Painel de Conhecimento
-        const selectors = [
+        function limparTexto(txt) {
+          return (txt || '')
+            .replace(/Pergunte o que quiser/gi, '')
+            .replace(/Wikipedia\\s*\\+?\\d*/gi, '')
+            .replace(/Mostrar mais/gi, '')
+            .replace(/Ouvir/gi, '')
+            .replace(/\\s+/g, ' ')
+            .trim();
+        }
+
+        // 1. Tenta capturar blocos principais de resposta / Visão Geral de IA / Destaque
+        const blocosPrioritarios = [
           '[data-attrid="wa:/description"]',
           '.hgKElc',
           '.IZ6rdc',
           '.kno-rdesc span',
-          '.VwiC3b'
+          '[data-md="61"]',
+          '[data-tts="answers"]'
         ];
-        
-        for (let sel of selectors) {
+
+        for (let sel of blocosPrioritarios) {
           const el = document.querySelector(sel);
-          if (el && el.innerText && el.innerText.trim().length > 25) {
-            return el.innerText.trim();
+          if (el) {
+            const texto = limparTexto(el.innerText);
+            if (texto.length > 35) {
+              return texto;
+            }
           }
         }
+
+        // 2. Fallback para Modo IA / Resultados principais: coleta parágrafos e itens de lista visíveis
+        const containerPrincipal = document.querySelector('#rcnt, #center_col, main, body');
+        if (containerPrincipal) {
+          const blocos = containerPrincipal.querySelectorAll('p, li, .VwiC3b');
+          const coletados = [];
+          const vistos = new Set();
+
+          for (let b of blocos) {
+            if (b.closest('header, nav, footer, form, [role="navigation"]')) continue;
+            const t = limparTexto(b.innerText);
+            if (t.length > 35 && !vistos.has(t)) {
+              vistos.add(t);
+              coletados.push(t);
+            }
+            if (coletados.join(' ').length >= 1600) break;
+          }
+
+          if (coletados.length > 0) {
+            return coletados.join(' ');
+          }
+        }
+
         return '';
       })();
     ''';
@@ -98,14 +137,6 @@ class _WebSearchModalState extends State<WebSearchModal> {
       if (!mounted) return;
 
       if (extracted.isNotEmpty && extracted != 'null') {
-        // aqui o app limita a 450 caracteres para não ficar uma leitura cansativa
-        if (extracted.length > 450) {
-          final corte = extracted.substring(0, 450);
-          final ultimoPonto = corte.lastIndexOf('.');
-          extracted =
-              ultimoPonto > 100 ? corte.substring(0, ultimoPonto + 1) : '$corte...';
-        }
-
         setState(() => _scanStatus = 'Leitura ativa');
         await widget.onResultExtracted(extracted);
       } else {
@@ -131,7 +162,7 @@ class _WebSearchModalState extends State<WebSearchModal> {
     const cyan = Color(0xFF35E4E0);
 
     return Container(
-      height: MediaQuery.of(context).size.height * 0.78,
+      height: MediaQuery.of(context).size.height * 0.82,
       decoration: BoxDecoration(
         color: const Color(0xFF040A10),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
@@ -139,7 +170,6 @@ class _WebSearchModalState extends State<WebSearchModal> {
       ),
       child: Column(
         children: [
-          
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
@@ -204,7 +234,14 @@ class _WebSearchModalState extends State<WebSearchModal> {
             child: ClipRRect(
               borderRadius:
                   const BorderRadius.vertical(bottom: Radius.circular(19)),
-              child: WebViewWidget(controller: _controller),
+              child: WebViewWidget(
+                controller: _controller,
+                gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+                  Factory<VerticalDragGestureRecognizer>(
+                    () => VerticalDragGestureRecognizer(),
+                  ),
+                },
+              ),
             ),
           ),
         ],
